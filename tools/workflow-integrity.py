@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """workflow-integrity — does a PR's workflow tree define a REQUIRED check name twice?
 
-Branch protection requires five contexts (REQUIRED below), each pinned to the GitHub Actions app.
+Branch protection requires the contexts in REQUIRED below, each pinned to the GitHub Actions app.
 Pinning stops a forged commit status; it does NOT stop a PR that adds a second workflow job with a
 required name: that job comes from the same app, and its green can satisfy the requirement while
 the real job is red. This repo has one collaborator, so a code-owner review cannot close it (no one
@@ -52,7 +52,7 @@ _StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _s
 # Edit REQUIRED whenever the branch-protection contexts change. The contract arm (--check-tree)
 # catches a name here that no job defines; it cannot see a context that protection requires and
 # this list omits.
-REQUIRED = ("gate", "flake-check", "installer-honesty", "pin-freshness", "vm-tests-all")
+REQUIRED = ("gate", "flake-check", "installer-honesty", "pin-freshness", "vm-tests-all", "workflow-integrity")
 WF_DIR = ".github/workflows"
 
 
@@ -168,7 +168,8 @@ def selftest():
     ok = lambda jobs: yaml.safe_dump({"on": "push", "jobs": jobs})
     base = {f"{WF_DIR}/a.yml": ok({"gate": {"runs-on": "x"}, "flake-check": {"runs-on": "x"},
                                      "installer-honesty": {"runs-on": "x"}, "pin-freshness": {"runs-on": "x"},
-                                     "vm-tests-all": {"runs-on": "x"}})}
+                                     "vm-tests-all": {"runs-on": "x"},
+                                     "workflow-integrity": {"runs-on": "x"}})}
     arms = []
     def arm(label, head, want_fail, want_note=None, want_fail_text=None):
         """want_note asserts on ANNOUNCEMENTS, want_fail_text on FAIL REASONS.
@@ -194,6 +195,10 @@ def selftest():
     # A4 flow-style YAML: a line-based parser would miss this; the YAML parser must not
     arm("A4 flow-style duplicate fails", {**base, f"{WF_DIR}/evil.yml": "on: push\njobs: {vm-tests-all: {runs-on: x}}\n"}, True)
     # A5 a new NON-required job is fine (ordinary CI growth must stay green)
+    # A16 a PR adding a second job named `workflow-integrity` is a duplicate of a required name once
+    # protection requires this context (Geist q418, 2026-12-02). This catches only that form of the
+    # LIMIT race; a PR retargeting this file's own trigger and keeping the name is still the LIMIT.
+    arm("A16 second workflow-integrity job fails", {**base, f"{WF_DIR}/b.yml": ok({"workflow-integrity": {"runs-on": "x"}})}, True)
     arm("A5 new unrelated job passes", {**base, f"{WF_DIR}/b.yml": ok({"lint": {"runs-on": "x"}})}, False)
     # A6 editing a required job's body is ANNOUNCED, not failed
     edited = {f"{WF_DIR}/a.yml": base[f"{WF_DIR}/a.yml"].replace("gate:\n    runs-on: x", "gate:\n    runs-on: y")}
@@ -253,7 +258,7 @@ def selftest():
     arms.append(("A12 end-to-end fetch sees the duplicate", len(tree) == 2 and bool(f), f, n))
     # A8 vacuity arm: a head with NO workflow files must not read as clean — every required name is announced missing
     f, n = judge(base, {})
-    arms.append(("A8 empty head announces all five missing", not f and len(n) == 5, f, n))
+    arms.append(("A8 empty head announces every required job missing", not f and len(n) == len(REQUIRED), f, n))
     bad = [a for a in arms if not a[1]]
     for label, good, f, n in arms:
         print(("PASS " if good else "FAIL ") + label + ("" if good else f"  fails={f} notes={n}"))

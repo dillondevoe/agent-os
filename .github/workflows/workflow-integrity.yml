@@ -13,6 +13,10 @@ name: workflow-integrity
 # No `paths:` filter, on purpose (security review): a filter is a second judgment about which PRs
 # matter, made by a different matcher than the one this job enforces, and a required check behind a
 # path filter never reports on the PRs it skips. Every PR runs it; it costs a few API calls.
+# POLICY: since 2026-12-02 GitHub blocks `pull_request_target` in public repos by default. This
+# workflow runs only because repo Actions policy 19330 (Settings > Actions > Policies) allows that one
+# event for this one path (Geist ruling q417). If this check stops reporting, read that policy FIRST,
+# not this file. The context is required by branch protection, so a block fails closed (no merge).
 on:
   pull_request_target:
     # `edited` so a base retarget re-decides (same as vm-tests.yml); no matrix here, so a body edit is cheap.
