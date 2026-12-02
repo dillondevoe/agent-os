@@ -195,8 +195,9 @@ def selftest():
     # A4 flow-style YAML: a line-based parser would miss this; the YAML parser must not
     arm("A4 flow-style duplicate fails", {**base, f"{WF_DIR}/evil.yml": "on: push\njobs: {vm-tests-all: {runs-on: x}}\n"}, True)
     # A5 a new NON-required job is fine (ordinary CI growth must stay green)
-    # A16 a PR adding a second job named `workflow-integrity` (the race in LIMIT) is a duplicate of a
-    # required name once protection requires this context (Geist q418, 2026-12-02).
+    # A16 a PR adding a second job named `workflow-integrity` is a duplicate of a required name once
+    # protection requires this context (Geist q418, 2026-12-02). This catches only that form of the
+    # LIMIT race; a PR retargeting this file's own trigger and keeping the name is still the LIMIT.
     arm("A16 second workflow-integrity job fails", {**base, f"{WF_DIR}/b.yml": ok({"workflow-integrity": {"runs-on": "x"}})}, True)
     arm("A5 new unrelated job passes", {**base, f"{WF_DIR}/b.yml": ok({"lint": {"runs-on": "x"}})}, False)
     # A6 editing a required job's body is ANNOUNCED, not failed
